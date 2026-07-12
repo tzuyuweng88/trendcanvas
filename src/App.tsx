@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleCheckBig, CloudOff, Download, FolderOpen, Search, Settings2, ShieldCheck, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleCheckBig, CloudOff, Download, FolderOpen, HelpCircle, Settings2, ShieldCheck, Upload } from "lucide-react";
 import { DocumentWorkspace } from "./components/Sidebar";
 import { TranscriptWorkspace } from "./components/TranscriptReader";
 import { ResearchNotebook, type NotebookTab } from "./components/ObservationPanel";
@@ -39,9 +39,10 @@ function Workspace() {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasTab, setCanvasTab] = useState<"theory" | "compare" | "export">("theory");
   const [focusObservationId, setFocusObservationId] = useState("");
-  const [globalSearch, setGlobalSearch] = useState("");
   const [lastBackupProjectUpdatedAt, setLastBackupProjectUpdatedAt] = useState("");
   const [backupMessage, setBackupMessage] = useState("");
+  const [utilityOpen, setUtilityOpen] = useState(false);
+  const [safetyPanelOpen, setSafetyPanelOpen] = useState(false);
   const [storageCheck, setStorageCheck] = useState<null | { mode: string; path: string; projectJsonExists: boolean; transcripts: number; observations: number; canWrite: boolean; lastSavedAt: string }>(null);
   const restoreRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
@@ -58,7 +59,6 @@ function Workspace() {
 
   const selectedId = selectedDocumentId && project?.documents.some((item) => item.id === selectedDocumentId) ? selectedDocumentId : project?.documents[0]?.id || "";
   const selectedDocument = project?.documents.find((item) => item.id === selectedId);
-  const searchMatches = useMemo(() => !project || !globalSearch.trim() ? 0 : project.observations.filter((item) => `${item.quote} ${item.note}`.toLowerCase().includes(globalSearch.toLowerCase())).length, [globalSearch, project]);
 
   if (!project && !reconnectFolder && !repository) {
     return <main className="app-shell reconnect-shell">
@@ -198,6 +198,7 @@ function Workspace() {
 
   async function runStorageCheck() {
     if (!repository) return;
+    setUtilityOpen(false);
     const result = await repository.checkStorage(currentProject);
     setStorageCheck({
       mode: result.mode === "folder" ? "Folder Mode" : "Browser Mode",
@@ -219,53 +220,30 @@ function Workspace() {
   return (
     <main className="app-shell">
       <header className="workspace-header">
-        <div className="brand"><span className="brand-mark" /><strong>TrendCanvas</strong></div>
-        <button className="project-switcher" onClick={() => void openFolder(folderPathHint)} title="Open a local project folder for real research use"><span>{displayedProjectName}</span><ChevronDown size={14} /></button>
-        <div className="workflow-rail" aria-label="Research workflow">
-          {['Transcript','Highlight','Observation','Pattern','Trend','Insight','Contribution'].map((label, index) => <span className={index === 0 ? "active" : ""} key={label}><b>{index + 1}</b>{label}</span>)}
+        <div className="header-project">
+          <div className="brand"><span className="brand-mark" /><strong>TrendCanvas</strong></div>
+          <button className="project-switcher" onClick={() => void openFolder(folderPathHint)} title="Open a local project folder for real research use"><span>{displayedProjectName}</span><ChevronDown size={14} /></button>
+          <span className={`mode-pill ${browserMode ? "browser" : "folder"}`}>{browserMode ? "Browser Mode" : "Folder Mode"}</span>
         </div>
         <div className="header-actions">
-          <label className="global-search"><Search size={14} /><input aria-label="Search research workspace" onChange={(event) => setGlobalSearch(event.target.value)} placeholder="Search" value={globalSearch} />{searchMatches ? <small>{searchMatches}</small> : null}</label>
-          <button className="icon-button" onClick={() => importRef.current?.click()} title="Import transcript files"><FolderOpen size={17} /></button>
-          <button className="secondary-button toolbar-button" onClick={runStorageCheck} title="Check project storage"><CircleCheckBig size={15} />Check Project Storage</button>
           <button className="secondary-button toolbar-button" onClick={() => void openFolder(folderPathHint)} title="Switch to a different project folder"><FolderOpen size={15} />Switch Project Folder</button>
-          <button className="secondary-button toolbar-button" onClick={() => { const next = window.prompt("Project name", currentProject.name); if (next) updateProject((current) => renameProject(current, next)); }} title="Rename this project"><Settings2 size={15} />Rename Project</button>
           <button className="secondary-button toolbar-button" onClick={downloadBackup} title="Export complete JSON backup"><Download size={15} />Export Backup</button>
-          <button className="secondary-button toolbar-button" onClick={() => restoreRef.current?.click()} title="Import complete JSON backup"><Upload size={15} />Import Project</button>
           <span className={`save-state ${saveState} ${backupRecommended ? "backup-recommended" : ""}`}>{saveState === "saved" ? <CheckCircle2 size={13} /> : <CloudOff size={13} />}{backupRecommended && saveState === "saved" ? "Export backup recommended" : saveLabel()}</span>
-          <span className="author-avatar">{currentProject.defaultAuthor}</span>
+          <div className="utility-menu-wrap">
+            <button className="icon-button" onClick={() => setUtilityOpen((value) => !value)} title="Project utilities"><Settings2 size={17} /></button>
+            {utilityOpen ? <div className="utility-menu" role="menu">
+              <button onClick={() => { setUtilityOpen(false); importRef.current?.click(); }}><FolderOpen size={14} />Import transcripts</button>
+              <button onClick={runStorageCheck}><CircleCheckBig size={14} />Check Project Storage</button>
+              <button onClick={() => { setUtilityOpen(false); setSafetyPanelOpen(true); }}><HelpCircle size={14} />Storage safety guide</button>
+              <button onClick={() => { setUtilityOpen(false); const next = window.prompt("Project name", currentProject.name); if (next) updateProject((current) => renameProject(current, next)); }}><Settings2 size={14} />Rename project</button>
+              <button onClick={() => { setUtilityOpen(false); restoreRef.current?.click(); }}><Upload size={14} />Import project backup</button>
+            </div> : null}
+          </div>
         </div>
         <input ref={importRef} className="hidden" accept=".md,.txt,text/plain,text/markdown" multiple type="file" onChange={(event) => void importDocuments(event.target.files)} />
         <input ref={restoreRef} className="hidden" accept=".json,application/json" type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void file.text().then((text) => { restoreProject(parseProjectBackup(text)); setLastBackupProjectUpdatedAt(""); }); }} />
       </header>
       {error ? <div className="error-banner">{error}<button onClick={() => void useBrowserProject()}>Use browser project</button></div> : null}
-      <section className="project-status-bar" aria-label="Project status">
-        <span><strong>Mode:</strong> {browserMode ? "Browser Mode" : "Folder Mode"}</span>
-        <span><strong>Project name:</strong> {displayedProjectName}</span>
-        <span><strong>Project folder path:</strong> {browserMode ? "Stored in this browser" : (folderPathHint || "Path label not set yet")}</span>
-        <span><strong>Save status:</strong> {saveLabel()}</span>
-      </section>
-      {browserMode ? <section className="mode-guidance" aria-label="Browser mode guidance">
-        <div className="mode-guidance-copy">
-          <strong>Browser Mode</strong>
-          <p>Browser Mode is for testing. Browser Mode stores data in this browser profile using IndexedDB. For real research projects, we recommend Folder Mode plus regular exported backups.</p>
-        </div>
-        <button className="primary-button" onClick={() => void openFolder(folderPathHint)}>Use Folder Mode</button>
-      </section> : <section className="mode-guidance recommended" aria-label="Folder mode guidance">
-        <div className="mode-guidance-copy">
-          <strong>Folder Mode Recommended</strong>
-          <p>This project writes to local files in your chosen folder, which is the safest workflow for real qualitative research.</p>
-        </div>
-      </section>}
-      <section className="research-checklist" aria-label="Real research checklist">
-        <strong>Before importing real data</strong>
-        <ol>
-          <li>Use Folder Mode</li>
-          <li>Save the project folder somewhere backed up</li>
-          <li>Export JSON backup after each session</li>
-          <li>Do not commit real transcripts to GitHub</li>
-        </ol>
-      </section>
       <div className={`workspace-grid ${canvasOpen ? "canvas-open" : ""}`}>
         <DocumentWorkspace project={currentProject} selectedDocumentId={selectedId} onArchiveDocument={handleArchiveDocument} onDeleteDocument={handleDeleteDocument} onImport={() => importRef.current?.click()} onRestoreDocument={handleRestoreDocument} onSelectDocument={setSelectedDocumentId} onUpdateProject={updateProject} />
         <TranscriptWorkspace document={selectedDocument} focusObservationId={focusObservationId} onFocusHandled={() => setFocusObservationId("")} project={currentProject} onOpenNotebook={() => setNotebookTab("observations")} onUpdateProject={updateProject} />
@@ -276,6 +254,30 @@ function Workspace() {
         </section>
       </div>
       {backupMessage ? <div className="toast-message">{backupMessage}</div> : null}
+      {safetyPanelOpen ? <div className="composer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSafetyPanelOpen(false); }}><div className="observation-composer storage-guide" role="dialog" aria-modal="true" aria-label="Storage safety guide">
+        <div className="composer-heading"><div><span>Storage Safety Guide</span><small>Quick reference without taking space while analyzing</small></div><button className="icon-button" onClick={() => setSafetyPanelOpen(false)}><ChevronDown className="rotate-180" size={17} /></button></div>
+        <div className="storage-guide-grid">
+          <span>Current mode</span><strong>{browserMode ? "Browser Mode" : "Folder Mode"}</strong>
+          <span>Project</span><strong>{displayedProjectName}</strong>
+          <span>Folder path</span><code>{browserMode ? "Stored in this browser profile" : (folderPathHint || "Path label not set yet")}</code>
+        </div>
+        <div className="mode-guidance compact-guidance">
+          <div className="mode-guidance-copy">
+            <strong>{browserMode ? "Browser Mode is for testing" : "Folder Mode is recommended"}</strong>
+            <p>{browserMode ? "Browser Mode stores data in this browser profile using IndexedDB. For real research projects, use Folder Mode plus regular exported backups." : "Folder Mode writes your project as local files in your selected folder. Keep that folder somewhere backed up."}</p>
+          </div>
+        </div>
+        <section className="research-checklist compact-checklist" aria-label="Real research checklist">
+          <strong>Before importing real data</strong>
+          <ol>
+            <li>Use Folder Mode</li>
+            <li>Save the project folder somewhere backed up</li>
+            <li>Export JSON backup after each session</li>
+            <li>Do not commit real transcripts to GitHub</li>
+          </ol>
+        </section>
+        <div className="composer-footer"><span>No storage data is changed by this panel.</span><div><button className="secondary-button" onClick={runStorageCheck}>Check Project Storage</button><button className="primary-button" onClick={() => setSafetyPanelOpen(false)}>Close</button></div></div>
+      </div></div> : null}
       {storageCheck ? <div className="composer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setStorageCheck(null); }}><div className="observation-composer storage-check" role="dialog" aria-modal="true" aria-label="Project storage check">
         <div className="composer-heading"><div><span>Project Storage Check</span><small>Quick trust check before using real data</small></div><button className="icon-button" onClick={() => setStorageCheck(null)}><ChevronDown className="rotate-180" size={17} /></button></div>
         <div className="storage-grid">
