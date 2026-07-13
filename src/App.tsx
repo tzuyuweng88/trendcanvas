@@ -23,6 +23,7 @@ function Workspace() {
     saveState,
     error,
     reconnectFolder,
+    restoringFolder,
     pendingFolderSelection,
     folderPathHint,
     setFolderPathHint,
@@ -59,6 +60,16 @@ function Workspace() {
 
   const selectedId = selectedDocumentId && project?.documents.some((item) => item.id === selectedDocumentId) ? selectedDocumentId : project?.documents[0]?.id || "";
   const selectedDocument = project?.documents.find((item) => item.id === selectedId);
+
+  if (restoringFolder) {
+    return <main className="app-shell reconnect-shell">
+      <section className="reconnect-panel">
+        <div className="reconnect-icon"><FolderOpen size={22} /></div>
+        <strong>Checking folder access</strong>
+        <p>TrendCanvas is checking whether your browser still allows access to your last Folder Mode project.</p>
+      </section>
+    </main>;
+  }
 
   if (!project && !reconnectFolder && !repository) {
     return <main className="app-shell reconnect-shell">
@@ -114,15 +125,16 @@ function Workspace() {
       <section className="reconnect-panel">
         <div className="reconnect-icon"><AlertTriangle size={22} /></div>
         <strong>Reconnect your Folder Mode project</strong>
-        <p>For browser security reasons, TrendCanvas needs you to reselect your project folder.</p>
+        <p>Your data is safe. Browser security just needs you to choose the folder again.</p>
         <div className="reconnect-meta">
-          <span>Last project</span>
+          <span>Last project name</span>
           <code>{reconnectFolder.label || "Previously selected project"}</code>
         </div>
         <div className="reconnect-meta">
           <span>Folder path</span>
           <code>{reconnectFolder.path || folderPathHint || "No folder path saved yet"}</code>
         </div>
+        <p className="permission-note">Folder permissions are controlled by the browser. Your project files remain in your folder even if reconnect is needed.</p>
         <button className="primary-button" onClick={() => void openFolder(reconnectFolder.path || folderPathHint)}>Reconnect Folder</button>
         <button className="secondary-button" onClick={() => void useBrowserProject()}>Use Browser Mode Instead</button>
       </section>
@@ -267,6 +279,7 @@ function Workspace() {
             <p>{browserMode ? "Browser Mode stores data in this browser profile using IndexedDB. For real research projects, use Folder Mode plus regular exported backups." : "Folder Mode writes your project as local files in your selected folder. Keep that folder somewhere backed up."}</p>
           </div>
         </div>
+        <p className="permission-note panel-note">Folder permissions are controlled by the browser. Your project files remain in your folder even if reconnect is needed.</p>
         <section className="research-checklist compact-checklist" aria-label="Real research checklist">
           <strong>Before importing real data</strong>
           <ol>

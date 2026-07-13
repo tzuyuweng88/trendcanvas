@@ -77,6 +77,14 @@ class MockDirectoryHandle {
 }
 
 describe("FolderProjectRepository", () => {
+  it("checks whether a persisted folder handle still has write permission", async () => {
+    const granted = { queryPermission: async () => "granted" };
+    const prompt = { queryPermission: async () => "prompt" };
+
+    await expect(FolderProjectRepository.hasReadWritePermission(granted as unknown as FileSystemDirectoryHandle)).resolves.toBe(true);
+    await expect(FolderProjectRepository.hasReadWritePermission(prompt as unknown as FileSystemDirectoryHandle)).resolves.toBe(false);
+  });
+
   it("inspects a selected parent folder without treating it as a project", async () => {
     const root = new MockDirectoryHandle("TrendCanvas_Projects");
     const nested = await root.getDirectoryHandle("Anticipatory_Care_Study", { create: true });

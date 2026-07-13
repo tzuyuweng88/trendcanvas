@@ -3,6 +3,7 @@ import { BrowserProjectRepository } from "../repositories/browserRepository";
 import { FolderProjectRepository } from "../repositories/folderRepository";
 import type { FolderReconnectState, FolderSelectionSummary, ProjectRepository } from "../repositories/projectRepository";
 import type { Project, SaveState } from "../types";
+import { readSavedFolderHandle, writeSavedFolderHandle } from "./folderHandleStore";
 import { readWorkspacePrefs, writeWorkspacePrefs } from "./workspacePrefs";
 
 type PendingFolderSelection = FolderSelectionSummary & {
@@ -15,6 +16,7 @@ type Session = {
   saveState: SaveState;
   error: string;
   reconnectFolder: FolderReconnectState | null;
+  restoringFolder: boolean;
   pendingFolderSelection: PendingFolderSelection | null;
   folderPathHint: string;
   setFolderPathHint: (value: string) => void;
@@ -35,11 +37,33 @@ export function ProjectSessionProvider({ children }: { children: ReactNode }) {
   const [project, setProject] = useState<Project | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState("");
-  const [reconnectFolder, setReconnectFolder] = useState<FolderReconnectState | null>(() => initialPrefs?.mode === "folder" ? { label: initialPrefs.folderLabel, path: initialPrefs.folderPath } : null);
+  const [reconnectFolder, setReconnectFolder] = useState<FolderReconnectState | null>(null);
+  const [restoringFolder, setRestoringFolder] = useState(initialPrefs?.mode === "folder");
   const [pendingFolderSelection, setPendingFolderSelection] = useState<PendingFolderSelection | null>(null);
   const [folderPathHint, setFolderPathHint] = useState(initialPrefs?.folderPath || "");
   const [lastSavedAt, setLastSavedAt] = useState("");
   const loaded = useRef(false);
+
+  useEffect(() => {
+    if (initialPrefs?.mode !== "folder") return;
+    let cancelled = false;
+    async function restoreFolderHandle() {
+      const fallback = { label: initialPrefs?.folderLabel, path: initialPrefs?.folderPath };
+      const handle = await readSavedFolderHandle();
+      if (cancelled) return;
+      if (handle && await FolderProjectRepository.hasReadWritePermission(handle)) {
+        loaded.current = false;
+        setRepository(FolderProjectRepository.fromHandle(handle));
+        setReconnectFolder(null);
+        setFolderPathHint(initialPrefs?.folderPath || handle.name);
+      } else {
+        setReconnectFolder(fallback);
+      }
+      setRestoringFolder(false);
+    }
+    void restoreFolderHandle();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!repository) return;
@@ -76,10 +100,12 @@ export function ProjectSessionProvider({ children }: { children: ReactNode }) {
     if (!pendingFolderSelection) return;
     loaded.current = false;
     setReconnectFolder(null);
+    setRestoringFolder(false);
     setProject(null);
     setError("");
     const nextRepository = FolderProjectRepository.fromHandle(pendingFolderSelection.handle);
     setRepository(nextRepository);
+    void writeSavedFolderHandle(pendingFolderSelection.handle);
     writeWorkspacePrefs({
       mode: "folder",
       folderLabel: pendingFolderSelection.label,
@@ -95,6 +121,7 @@ export function ProjectSessionProvider({ children }: { children: ReactNode }) {
   async function useBrowserProject() {
     loaded.current = false;
     setReconnectFolder(null);
+    setRestoringFolder(false);
     setPendingFolderSelection(null);
     setProject(null);
     setError("");
@@ -102,7 +129,7 @@ export function ProjectSessionProvider({ children }: { children: ReactNode }) {
     writeWorkspacePrefs({ mode: "browser", folderLabel: reconnectFolder?.label, folderPath: folderPathHint });
   }
 
-  return <SessionContext.Provider value={{ project, repository, saveState, error, reconnectFolder, pendingFolderSelection, folderPathHint, setFolderPathHint, lastSavedAt, updateProject, openFolder, confirmPendingFolderSelection, cancelPendingFolderSelection, useBrowserProject, restoreProject: setProject }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ project, repository, saveState, error, reconnectFolder, restoringFolder, pendingFolderSelection, folderPathHint, setFolderPathHint, lastSavedAt, updateProject, openFolder, confirmPendingFolderSelection, cancelPendingFolderSelection, useBrowserProject, restoreProject: setProject }}>{children}</SessionContext.Provider>;
 }
 
 export function useProjectSession(): Session {

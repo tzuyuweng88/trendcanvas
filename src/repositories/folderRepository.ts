@@ -57,6 +57,15 @@ export class FolderProjectRepository implements ProjectRepository {
     return new FolderProjectRepository(root);
   }
 
+  static async hasReadWritePermission(root: FileSystemDirectoryHandle): Promise<boolean> {
+    try {
+      const permission = await root.queryPermission?.({ mode: "readwrite" });
+      return permission === "granted";
+    } catch {
+      return false;
+    }
+  }
+
   async open(): Promise<Project> {
     try {
       const file = await (await this.root.getFileHandle("project.json")).getFile();
