@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import ReactFlow, { Background, Controls, Handle, MarkerType, MiniMap, Position, type Edge, type Node, type NodeProps } from "reactflow";
 import "reactflow/dist/style.css";
 import { ArrowRight, ChevronDown, FileText, Lightbulb, Plus, Sparkles } from "lucide-react";
-import { linkObservationToTrend, linkTrendToInsight } from "../domain/commands";
+import { linkObservationToTrend, linkTrendToInsight, updateObservationMemo, updateTrendMemo } from "../domain/commands";
 import { nextId, nowIso, recordBase } from "../domain/project";
 import type { Contribution, Observation, Project, TheoreticalInsight } from "../types";
 
@@ -27,8 +27,10 @@ type TheoryNodeData = {
   subtitle?: string;
   expanded: boolean;
   emptyMessage?: string;
-  children?: Array<{ id: string; label: string; meta?: string }>;
+  preview?: { primary: string; secondary?: string };
+  evidenceCount?: number;
   onToggle: (id: string) => void;
+  onViewEvidence: (entity: TheoryEntity) => void;
 };
 
 const NODE_WIDTH: Record<TheoryNodeLevel, number> = {
@@ -51,7 +53,12 @@ function TheoryMap({ project, onRevealObservation, onUpdateProject }: Pick<Props
   const [creator, setCreator] = useState<"insight" | "contribution" | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [selectedEntity, setSelectedEntity] = useState<TheoryEntity | null>(null);
-  const graph = useMemo(() => buildTheoryGraph(project, expandedIds, (id) => setExpandedIds((current) => ({ ...current, [id]: !current[id] }))), [project, expandedIds]);
+  const graph = useMemo(() => buildTheoryGraph(
+    project,
+    expandedIds,
+    (id) => setExpandedIds((current) => ({ ...current, [id]: !current[id] })),
+    setSelectedEntity,
+  ), [project, expandedIds]);
   const hasTrends = project.trends.filter((item) => !item.archivedAt).length > 0;
   const selectedDetail = selectedEntity ? getTheoryDetail(project, selectedEntity) : null;
 
@@ -130,7 +137,7 @@ function TheoryMap({ project, onRevealObservation, onUpdateProject }: Pick<Props
       </ReactFlow>}
     </div>
     <aside className="canvas-inspector evidence-drawer">
-      {selectedDetail ? renderTheoryDetail(selectedDetail, onRevealObservation) : <>
+      {selectedDetail && selectedEntity ? <><TheoryMemoEditor entity={selectedEntity} project={project} onUpdateProject={onUpdateProject} />{renderTheoryDetail(selectedDetail, onRevealObservation)}</> : <>
         <div><h3>Evidence Drawer</h3><p>Click a trend, observation, insight, or contribution node to inspect the evidence behind it.</p></div>
         <div className="canvas-actions"><button onClick={() => setCreator("insight")}><Sparkles size={15} />New insight</button><button onClick={() => setCreator("contribution")}><Lightbulb size={15} />New contribution</button></div>
         <div className="evidence-summary"><span>{project.observations.filter((item) => item.trendIds.length).length}<small>Linked observations</small></span><ArrowRight size={14} /><span>{project.trends.filter((item) => !item.archivedAt).length}<small>Trends</small></span><ArrowRight size={14} /><span>{project.insights.length}<small>Insights</small></span><ArrowRight size={14} /><span>{project.contributions.length}<small>Contributions</small></span></div>
@@ -138,6 +145,20 @@ function TheoryMap({ project, onRevealObservation, onUpdateProject }: Pick<Props
     </aside>
     {creator ? <TheoryCreator kind={creator} project={project} onClose={() => setCreator(null)} onUpdateProject={onUpdateProject} /> : null}
   </div>;
+}
+
+function TheoryMemoEditor({ entity, project, onUpdateProject }: { entity: TheoryEntity; project: Project; onUpdateProject: Props["onUpdateProject"] }) {
+  if (entity.level === "trend") {
+    const trend = project.trends.find((item) => item.id === entity.trendId);
+    if (!trend) return null;
+    return <label className="memo-field drawer-memo"><span>Trend memo</span><small>Explain why this trend matters for your argument.</small><textarea value={trend.description} onChange={(event) => onUpdateProject((current) => updateTrendMemo(current, trend.id, event.target.value))} placeholder="This trend may support a CHI finding about invisible anticipatory care work." rows={4} /></label>;
+  }
+  if (entity.level === "observation") {
+    const observation = project.observations.find((item) => item.id === entity.observationId);
+    if (!observation) return null;
+    return <label className="memo-field drawer-memo"><span>Observation memo</span><small>A specific analytic note connected to this quote.</small><textarea value={observation.note} onChange={(event) => onUpdateProject((current) => updateObservationMemo(current, observation.id, event.target.value))} placeholder="This quote shows how artifacts help people recover context." rows={4} /></label>;
+  }
+  return null;
 }
 
 function TheoryCreator({ kind, project, onClose, onUpdateProject }: { kind: "insight" | "contribution"; project: Project; onClose: () => void; onUpdateProject: Props["onUpdateProject"] }) {
@@ -167,7 +188,7 @@ function CompareView({ project, onSelectDocument }: Pick<Props, "project" | "onS
   return <div className="compare-view"><div className="compare-heading"><div><h3>Compare evidence across participants</h3><p>Cells show linked observations. Empty cells make missing evidence visible.</p></div></div>{project.documents.length === 0 || dimensions.length === 0 ? <div className="empty-state large"><strong>Comparison needs documents and trends</strong><span>Create observations and connect them to patterns or trends first.</span></div> : <div className="comparison-table" style={{ gridTemplateColumns: `220px repeat(${project.documents.length}, minmax(180px, 1fr))` }}><div className="comparison-corner">Analytical direction</div>{project.documents.map((document) => <button className="comparison-document" key={document.id} onClick={() => onSelectDocument(document.id)}>{document.participantLabel || document.title}<small>{document.title}</small></button>)}{dimensions.flatMap((dimension) => [<div className="comparison-label" key={`label-${dimension.id}`}><strong>{dimension.title}</strong><small>{dimension.status}</small></div>, ...project.documents.map((document) => { const observations = project.observations.filter((item) => item.documentId === document.id && ("trendIds" in item ? item.trendIds.includes(dimension.id) || item.patternIds.includes(dimension.id) : false)); return <div className={`comparison-cell ${observations.length ? "has-evidence" : ""}`} key={`${dimension.id}-${document.id}`}>{observations.length ? observations.map((item) => <blockquote key={item.id}>“{truncate(item.quote, 90)}”<small>{item.id}</small></blockquote>) : <span>No linked evidence</span>}</div>; })])}</div>}</div>;
 }
 
-function buildTheoryGraph(project: Project, expandedIds: Record<string, boolean>, onToggle: (id: string) => void): { nodes: Node[]; edges: Edge[] } {
+function buildTheoryGraph(project: Project, expandedIds: Record<string, boolean>, onToggle: (id: string) => void, onViewEvidence: (entity: TheoryEntity) => void): { nodes: Node[]; edges: Edge[] } {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
   const linkedObservations = project.observations.filter((observation) => observation.trendIds.length > 0);
@@ -186,15 +207,17 @@ function buildTheoryGraph(project: Project, expandedIds: Record<string, boolean>
       nodes.push({
         id,
         type: "theory",
-        position: project.canvas.nodes[id] || { x, y: 35 + index * 130 },
+        position: project.canvas.nodes[id] || { x, y: 35 + index * 165 },
         data: {
           level,
           title: "title" in item ? item.title : truncate(item.note || item.quote, 110),
           subtitle: getNodeSubtitle(project, item),
           expanded,
-          children: getNodeChildren(project, item),
-          emptyMessage: getNodeEmptyMessage(level, item),
+          preview: getNodePreview(project, item),
+          evidenceCount: getNodeEvidenceCount(project, item),
+          emptyMessage: getNodeEmptyMessage(level),
           onToggle,
+          onViewEvidence,
           entity: getEntity(item, level),
         },
       } as Node);
@@ -208,16 +231,32 @@ function buildTheoryGraph(project: Project, expandedIds: Record<string, boolean>
 }
 
 function TheoryNodeCard({ id, data }: NodeProps<TheoryNodeData & { entity: TheoryEntity }>) {
+  const canViewEvidence = data.level === "trend" || data.level === "observation";
+  function toggleNode(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    data.onToggle(id);
+  }
+  function viewEvidence(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    data.onViewEvidence(data.entity);
+  }
+
   return <div className={`theory-node-card ${data.level} ${data.expanded ? "expanded" : ""}`}>
     <Handle className="theory-handle" position={Position.Left} type="target" />
-    <button className="node-toggle" onClick={() => data.onToggle(id)} title={data.expanded ? "Collapse node" : "Expand node"}>
+    <button className="node-toggle nodrag" onClick={toggleNode} title={data.expanded ? "Collapse node" : "Expand node"}>
       <ChevronDown size={14} className={data.expanded ? "" : "rotate-180"} />
     </button>
     <small>{data.level}</small>
     <strong>{data.title}</strong>
     {data.subtitle ? <span>{data.subtitle}</span> : null}
-    {data.expanded ? <div className="node-children">
-      {data.children?.length ? data.children.map((child) => <div className="node-child" key={child.id}><b>{child.label}</b>{child.meta ? <span>{child.meta}</span> : null}</div>) : <em>{data.emptyMessage}</em>}
+    {data.expanded ? <div className="node-preview">
+      {data.preview ? <>
+        <p>{data.preview.primary}</p>
+        {data.preview.secondary ? <span>{data.preview.secondary}</span> : null}
+      </> : <em>{data.emptyMessage}</em>}
+    </div> : null}
+    {canViewEvidence ? <div className="node-actions">
+      <button className="node-evidence-button nodrag" onClick={viewEvidence}>View evidence{data.evidenceCount ? ` (${data.evidenceCount})` : ""}</button>
     </div> : null}
     <Handle className="theory-handle" position={Position.Right} type="source" />
   </div>;
@@ -365,29 +404,48 @@ function getNodeSubtitle(project: Project, item: Observation | Project["trends"]
   return `${item.evidenceObservationIds.length} evidence links`;
 }
 
-function getNodeChildren(project: Project, item: Observation | Project["trends"][number] | Project["insights"][number] | Project["contributions"][number]) {
+function getNodePreview(project: Project, item: Observation | Project["trends"][number] | Project["insights"][number] | Project["contributions"][number]) {
   if ("quote" in item) {
     const document = project.documents.find((doc) => doc.id === item.documentId);
     const trend = project.trends.find((trendItem) => trendItem.id === item.trendIds[0]);
-    return [
-      { id: `${item.id}-quote`, label: item.quote || "No source quote", meta: document?.participantLabel || document?.title },
-      { id: `${item.id}-trend`, label: trend?.title || "No linked trend", meta: `Tags: ${project.tags.filter((tag) => item.tagIds.includes(tag.id)).map((tag) => tag.name).join(", ") || "none"}` },
-    ];
+    return {
+      primary: item.note ? truncate(item.note, 96) : "No memo yet.",
+      secondary: item.quote ? `Quote: ${truncate(item.quote, 110)}${document ? ` · ${document.participantLabel || document.title}` : ""}` : trend?.title || "This observation is not linked to a source quote.",
+    };
   }
   if ("observationIds" in item) {
-    return project.observations.filter((observation) => item.observationIds.includes(observation.id)).map((observation) => ({
-      id: observation.id,
-      label: truncate(observation.note || observation.quote, 60),
-      meta: truncate(observation.quote || "No source quote", 72),
-    }));
+    const observations = project.observations.filter((observation) => item.observationIds.includes(observation.id));
+    const firstObservation = observations[0];
+    return firstObservation ? {
+      primary: `${observations.length} linked observation${observations.length === 1 ? "" : "s"}.`,
+      secondary: firstObservation.quote ? `Example quote: ${truncate(firstObservation.quote, 110)}` : truncate(firstObservation.note || "This trend has no linked evidence yet.", 110),
+    } : {
+      primary: "This trend has no linked evidence yet.",
+      secondary: "Drag observations into this trend or link them from the notebook.",
+    };
   }
   if ("supportingObservationIds" in item) {
-    return project.trends.filter((trend) => item.trendIds.includes(trend.id)).map((trend) => ({ id: trend.id, label: trend.title, meta: `${trend.observationIds.length} observations` }));
+    const trends = project.trends.filter((trend) => item.trendIds.includes(trend.id));
+    return trends[0] ? {
+      primary: `${trends.length} supporting trend${trends.length === 1 ? "" : "s"}.`,
+      secondary: trends[0].title,
+    } : undefined;
   }
-  return project.insights.filter((insight) => item.insightIds.includes(insight.id)).map((insight) => ({ id: insight.id, label: insight.title, meta: `${insight.supportingObservationIds.length} observations` }));
+  const insights = project.insights.filter((insight) => item.insightIds.includes(insight.id));
+  return insights[0] ? {
+    primary: `${insights.length} supporting insight${insights.length === 1 ? "" : "s"}.`,
+    secondary: insights[0].title,
+  } : undefined;
 }
 
-function getNodeEmptyMessage(level: TheoryNodeLevel, item: unknown) {
+function getNodeEvidenceCount(project: Project, item: Observation | Project["trends"][number] | Project["insights"][number] | Project["contributions"][number]) {
+  if ("quote" in item) return item.quote ? 1 : 0;
+  if ("observationIds" in item) return project.observations.filter((observation) => item.observationIds.includes(observation.id)).length;
+  if ("supportingObservationIds" in item) return item.supportingObservationIds.length;
+  return item.evidenceObservationIds.length;
+}
+
+function getNodeEmptyMessage(level: TheoryNodeLevel) {
   if (level === "trend") return "This trend has no linked evidence yet.";
   if (level === "observation") return "This observation is not linked to a source quote.";
   if (level === "insight") return "No supporting trends yet.";
@@ -429,8 +487,8 @@ function detectDropRelation(project: Project, nodes: Node[], movedNode: Node): n
 function overlaps(a: Node, b: Node) {
   const aWidth = NODE_WIDTH[a.data?.level as TheoryNodeLevel] || 230;
   const bWidth = NODE_WIDTH[b.data?.level as TheoryNodeLevel] || 230;
-  const aHeight = a.data?.expanded ? 210 : 100;
-  const bHeight = b.data?.expanded ? 210 : 100;
+  const aHeight = a.data?.expanded ? 155 : 108;
+  const bHeight = b.data?.expanded ? 155 : 108;
   return Math.abs(a.position.x - b.position.x) < (aWidth + bWidth) / 2 - 40 && Math.abs(a.position.y - b.position.y) < (aHeight + bHeight) / 2 - 20;
 }
 

@@ -163,6 +163,37 @@ export function renameProject(project: Project, name: string): Project {
   return { ...project, name: value, updatedAt: at };
 }
 
+export function updateDocumentMemo(project: Project, documentId: string, memo: string): Project {
+  const at = nowIso();
+  return {
+    ...project,
+    updatedAt: at,
+    documents: project.documents.map((document) => document.id === documentId ? {
+      ...document,
+      metadata: { ...document.metadata, memo },
+      updatedAt: at,
+    } : document),
+  };
+}
+
+export function updateObservationMemo(project: Project, observationId: string, memo: string): Project {
+  const at = nowIso();
+  return {
+    ...project,
+    updatedAt: at,
+    observations: project.observations.map((observation) => observation.id === observationId ? { ...observation, note: memo, updatedAt: at } : observation),
+  };
+}
+
+export function updateTrendMemo(project: Project, trendId: string, memo: string): Project {
+  const at = nowIso();
+  return {
+    ...project,
+    updatedAt: at,
+    trends: project.trends.map((trend) => trend.id === trendId ? { ...trend, description: memo, updatedAt: at } : trend),
+  };
+}
+
 export function createTrend(project: Project, title: string): Project {
   const value = title.trim();
   if (!value) return project;
@@ -247,6 +278,68 @@ export function deleteTrend(project: Project, trendId: string, _mode: DeleteTren
   };
 }
 
+export function mergeTrends(project: Project, sourceTrendId: string, targetTrendId: string): Project {
+  if (!sourceTrendId || !targetTrendId || sourceTrendId === targetTrendId) return project;
+  const source = project.trends.find((trend) => trend.id === sourceTrendId);
+  const target = project.trends.find((trend) => trend.id === targetTrendId);
+  if (!source || !target) return project;
+  const at = nowIso();
+  const mergedObservationIds = [...new Set([...target.observationIds, ...source.observationIds])];
+  const mergedMemoIds = [...new Set([...target.memoIds, ...source.memoIds])];
+  const mergedPatternIds = [...new Set([...target.patternIds, ...source.patternIds])];
+  const mergedDescription = mergeTrendDescriptions(target.description, source.title, source.description);
+
+  return {
+    ...project,
+    updatedAt: at,
+    trends: project.trends.map((trend) => {
+      if (trend.id === targetTrendId) {
+        return {
+          ...trend,
+          description: mergedDescription,
+          patternIds: mergedPatternIds,
+          observationIds: mergedObservationIds,
+          memoIds: mergedMemoIds,
+          updatedAt: at,
+        };
+      }
+      if (trend.id === sourceTrendId) return { ...trend, archivedAt: at, updatedAt: at };
+      return trend;
+    }),
+    observations: project.observations.map((observation) => {
+      if (!observation.trendIds.includes(sourceTrendId)) return observation;
+      return {
+        ...observation,
+        trendIds: [...new Set(observation.trendIds.map((id) => id === sourceTrendId ? targetTrendId : id))],
+        updatedAt: at,
+      };
+    }),
+    insights: project.insights.map((insight) => {
+      const hadSource = insight.trendIds.includes(sourceTrendId);
+      if (!hadSource) return insight;
+      return {
+        ...insight,
+        trendIds: [...new Set(insight.trendIds.map((id) => id === sourceTrendId ? targetTrendId : id))],
+        supportingObservationIds: [...new Set([...insight.supportingObservationIds, ...source.observationIds])],
+        updatedAt: at,
+      };
+    }),
+    memos: project.memos.map((memo) => {
+      if (!memo.linkedEntityIds.includes(sourceTrendId)) return memo;
+      return {
+        ...memo,
+        linkedEntityIds: [...new Set(memo.linkedEntityIds.map((id) => id === sourceTrendId ? targetTrendId : id))],
+        updatedAt: at,
+      };
+    }),
+    links: project.links.map((link) => ({
+      ...link,
+      sourceId: link.sourceId === sourceTrendId ? targetTrendId : link.sourceId,
+      targetId: link.targetId === sourceTrendId ? targetTrendId : link.targetId,
+    })).filter((link, index, links) => link.sourceId !== link.targetId && links.findIndex((item) => `${item.sourceId}-${item.targetId}-${item.relation}` === `${link.sourceId}-${link.targetId}-${link.relation}`) === index),
+  };
+}
+
 export function renameTag(project: Project, tagId: string, value: string): Project {
   const nextName = value.trim();
   if (!nextName) return project;
@@ -288,6 +381,15 @@ export function mergeTags(project: Project, sourceTagId: string, targetTagId: st
       };
     }),
   };
+}
+
+function mergeTrendDescriptions(targetDescription: string, sourceTitle: string, sourceDescription: string): string {
+  const target = targetDescription.trim();
+  const source = sourceDescription.trim();
+  if (!source) return targetDescription;
+  if (!target) return source;
+  if (target.includes(source)) return targetDescription;
+  return `${target}\n\nMerged from "${sourceTitle}":\n${source}`;
 }
 
 function findAll(content: string, exactText: string): number[] {

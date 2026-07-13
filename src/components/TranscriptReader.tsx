@@ -1,6 +1,8 @@
 import { Check, MessageSquarePlus, Pencil, Tag as TagIcon, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createObservationFromSelection, updateDocumentContent } from "../domain/commands";
+import { normalizeTrendText } from "../domain/trendSuggestions";
+import { TrendNamingGuide, TrendSuggestionPanel } from "./TrendSuggestionPanel";
 import type { AnnotationColor, DocumentRecord, Project } from "../types";
 
 type SelectionDraft = { quote: string; startOffset: number; endOffset: number; x: number; y: number };
@@ -18,6 +20,7 @@ export function TranscriptWorkspace({ document, project, focusObservationId, onF
   const [tags, setTags] = useState("");
   const [trendIds, setTrendIds] = useState<string[]>([]);
   const [newTrendTitle, setNewTrendTitle] = useState("");
+  const [dismissedTrendDrafts, setDismissedTrendDrafts] = useState<string[]>([]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorText, setEditorText] = useState("");
   const activeTrends = useMemo(() => project.trends.filter((trend) => !trend.archivedAt), [project.trends]);
@@ -55,7 +58,7 @@ export function TranscriptWorkspace({ document, project, focusObservationId, onF
   function saveObservation() {
     if (!selection || !note.trim()) return;
     onUpdateProject((current) => createObservationFromSelection(current, { documentId: document!.id, startOffset: selection.startOffset, endOffset: selection.endOffset, quote: selection.quote, note: note.trim(), author: current.defaultAuthor, color, tagNames: tags.split(","), trendIds, newTrendTitle }));
-    setComposerOpen(false); setSelection(null); setNote(""); setTags(""); setTrendIds([]); setNewTrendTitle(""); window.getSelection()?.removeAllRanges(); onOpenNotebook();
+    setComposerOpen(false); setSelection(null); setNote(""); setTags(""); setTrendIds([]); setNewTrendTitle(""); setDismissedTrendDrafts([]); window.getSelection()?.removeAllRanges(); onOpenNotebook();
   }
 
   function openEditor() {
@@ -78,9 +81,11 @@ export function TranscriptWorkspace({ document, project, focusObservationId, onF
       <div className="helper-copy inside-composer"><strong>Observation</strong><span>A specific analytic note connected to a quote.</span></div>
       <fieldset className="color-picker"><legend>Highlight meaning</legend>{colors.map((item) => <button className={`color-choice ${item.id} ${color === item.id ? "selected" : ""}`} key={item.id} onClick={() => setColor(item.id)}><i />{item.label}<kbd>{item.key}</kbd></button>)}</fieldset>
       <label className="field-label">Analytic observation<textarea autoFocus rows={5} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What does this excerpt suggest? Capture interpretation, not summary." /></label>
-      <label className="field-label"><span><TagIcon size={14} />Tags</span><input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="caregiver expertise, uncertainty" /></label>
+      <label className="field-label"><span><TagIcon size={14} />Tags</span><input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="sensemaking, coordination" /></label>
       <label className="field-label">Connect to trends<select multiple value={trendIds} onChange={(event) => setTrendIds(Array.from(event.target.selectedOptions, (option) => option.value))}>{activeTrends.map((trend) => <option key={trend.id} value={trend.id}>{trend.title}</option>)}</select><small>Choose an existing trend, or create a new one below.</small></label>
-      <label className="field-label">Create new trend (optional)<input value={newTrendTitle} onChange={(event) => setNewTrendTitle(event.target.value)} placeholder="Caregivers detect decline before clinical validation" /></label>
+      <label className="field-label">Create new trend (optional)<input value={newTrendTitle} onChange={(event) => setNewTrendTitle(event.target.value)} placeholder="Researchers recover context after interruptions" /></label>
+      <TrendNamingGuide />
+      <TrendSuggestionPanel project={project} draft={newTrendTitle} dismissedDrafts={dismissedTrendDrafts} onUseTrend={(trend) => { setTrendIds((current) => current.includes(trend.id) ? current : [...current, trend.id]); setNewTrendTitle(""); }} onDismissDraft={(draft) => setDismissedTrendDrafts((current) => [...new Set([...current, normalizeTrendText(draft)])])} />
       <div className="link-helper"><strong>{trendIds.length || newTrendTitle.trim() ? "This observation will be linked to a trend." : "No trend linked yet."}</strong><span>Trend: A larger pattern that connects multiple observations.</span></div>
       <div className="composer-footer"><span>Author · {project.defaultAuthor}</span><div><button className="secondary-button" onClick={() => setComposerOpen(false)}>Cancel</button><button className="primary-button" disabled={!note.trim()} onClick={saveObservation}><Check size={15} />Save observation</button></div></div>
     </div></div> : null}

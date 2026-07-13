@@ -1,52 +1,46 @@
 # TrendCanvas
 
-TrendCanvas is a private, local-first workspace for qualitative HCI research. It supports the path from transcript evidence to observations, patterns, trends, theoretical insights, and research contributions.
+TrendCanvas is a local-first qualitative analysis workspace for researchers working with interviews, field notes, and other qualitative data. It helps researchers move from transcript excerpts to observations, trends, memos, evidence boards, and theory-building, while keeping project data in user-controlled local folders.
 
-All research data stays in your browser or a folder you choose. TrendCanvas has no backend, login, analytics, API key, or embedded AI service.
+## What Is TrendCanvas?
 
-## Start TrendCanvas
+TrendCanvas is designed around the interpretive workflow of qualitative research:
 
-You need Node.js 18 or newer.
-
-```bash
-npm install
-npm run dev
+```text
+Transcript -> Highlight -> Observation -> Trend -> Memo -> Evidence Board -> Finding/Contribution
 ```
 
-Open the address shown in the terminal, usually `http://localhost:5173/`.
+Rather than treating analysis as only a code-management task, TrendCanvas keeps evidence, interpretation, and paper-writing structure close together. Researchers can read transcripts, highlight excerpts, write analytic observations, connect observations to trends, develop memos, and export project backups for review or writing.
 
-For a production preview:
+## Why TrendCanvas?
 
-```bash
-npm run build
-npm run preview
-```
+Many qualitative tools are strong at managing codes. Researchers also need a space to reason across evidence: to compare excerpts, notice repeated patterns, preserve exact quotes, refine trend names, and prepare findings for papers.
 
-## Research Workflow
+TrendCanvas explores that middle space between transcript annotation, research notebook, and theory-building workspace. It is especially oriented toward HCI, health informatics, CSCW, design research, and other qualitative workflows where findings emerge through close reading, memoing, and careful evidence organization.
 
-1. Import Markdown or text transcripts with the folder button in the top toolbar.
-2. Select a document in the left workspace.
-3. Highlight an excerpt in the transcript and choose **Create observation**.
-4. Assign a highlight meaning, add tags, and write an analytic observation.
-5. Use the research notebook to organize observations into patterns and trends and to write memos.
-6. Use the Thinking Canvas to compare participants and develop trends into theoretical insights and contributions.
-7. Export an AI analysis packet, codebook, or CHI findings outline as Markdown.
+## Key Features
 
-## Browser Project
+- Local-first project folders
+- Editable Markdown and text transcripts
+- Participant and document metadata
+- Highlight-to-observation workflow
+- Tags and trends
+- Trend suggestions and merge
+- Transcript, observation, and trend memos
+- Evidence Board / Thinking Canvas for organizing analysis
+- Quote review for paper writing
+- Complete project export backup
+- Markdown exports for analysis and writing workflows
 
-The default project is saved privately in **IndexedDB** in the current browser profile. It is not saved in React state only, and it is not uploaded to a backend. Existing TrendCanvas version-2 `localStorage` projects are migrated automatically the first time this version opens. The previous `localStorage` value is retained as a recovery source.
+## How It Works
 
-Browser project data includes transcripts, participant metadata, highlights, observations, tags, patterns, trends, theoretical insights, contributions, memos, canvas positions, and links.
+TrendCanvas runs locally in the browser through a local development server. The browser is the interface; project data is stored locally.
 
-Use **Export Project** in the top toolbar regularly to create a complete readable JSON backup. Use **Import Project** to restore a version-3 backup.
+- In **Folder Mode**, TrendCanvas saves project files to a folder the user chooses.
+- In **Browser Mode**, TrendCanvas stores project data in IndexedDB inside the current browser profile.
+- By default, there is no backend server, remote database, login system, telemetry, analytics, or built-in AI service.
 
-Clearing browser site data removes the browser project, so keep backups for real studies. Browser mode should be treated like a private notebook with an explicit backup habit.
-
-## Folder Project
-
-Click the project name or **Open project folder** control and choose a local folder. Chromium-based browsers provide the most reliable folder access. Desktop-synced OneDrive and Google Drive folders are supported, but simultaneous editing on multiple computers can produce sync conflicts.
-
-TrendCanvas creates and maintains:
+Folder Mode creates a project structure like this:
 
 ```text
 TrendCanvas_Project/
@@ -64,47 +58,156 @@ TrendCanvas_Project/
   exports/
 ```
 
-Research prose is stored as Markdown. Structured links, source ranges, and canvas positions are stored as JSON. Old TrendCanvas folders with `/observations/TY` are read and migrated in memory before the new structure is written.
+Folder Mode is the recommended workflow for research projects because the project remains visible as ordinary files that can be backed up, inspected, and archived.
 
-Folder projects are the recommended storage mode for real qualitative analysis because the data is visible as normal files. You can store the project folder on your local disk, Desktop, Microsoft OneDrive, or Google Drive desktop sync. Avoid editing the same project from two computers at once.
+## Recommended Workflow
 
-## What Persists
+### Start
 
-In browser mode, work should remain after:
+1. Run the app locally.
+2. Open the local URL shown in the terminal.
+3. Choose Folder Mode.
+4. Select or create a private project folder.
 
-- refreshing the browser
-- closing and reopening the browser
-- stopping `npm run dev` and restarting it
-- restarting the computer
+### During Analysis
 
-In folder mode, work is written to the chosen folder and should remain as long as those files remain available.
+1. Import or create a transcript.
+2. Edit transcript text if needed.
+3. Highlight an excerpt.
+4. Create an observation connected to that quote.
+5. Add tags and link the observation to a trend.
+6. Write transcript, observation, or trend memos.
+7. Review evidence in the Thinking Canvas and notebook views.
 
-## What Can Cause Data Loss
+### End
 
-- Clearing browser/site data for `localhost` or the hosted TrendCanvas URL.
-- Using a different browser, browser profile, hostname, or port and assuming it has the same browser project.
-- Browser private/incognito windows, which can discard storage.
-- Browser storage quota or IndexedDB corruption.
-- Folder permission being revoked before changes are saved.
-- Sync conflicts in OneDrive or Google Drive if the same project is edited in more than one place.
-- Deleting or overwriting files inside a folder project.
+1. Confirm the save status says `Saved at [time]`.
+2. Export a project backup.
+3. Store the backup in an approved private location.
+4. Stop the local development server when finished.
 
-For private interview work, use folder mode when possible and export a complete JSON backup after each analysis session.
+## Privacy And Data Ownership
 
-## Install as an App
+TrendCanvas does not upload research data by default. In Folder Mode, project data is saved to the local folder selected by the user. In Browser Mode, project data is stored in the current browser profile.
 
-The production build is a PWA. When served over HTTPS, supported browsers can install TrendCanvas from the browser's install command. The app shell remains available offline after the first successful visit.
+If a project folder is placed in Google Drive, OneDrive, Dropbox, iCloud Drive, or another synced location, that service may sync the files independently of TrendCanvas. Researchers should choose storage locations that match their IRB, consent, institutional, and data-management requirements.
 
-The Vite configuration uses relative asset paths, so the generated `dist/` folder can be published to GitHub Pages.
+Real transcripts, participant metadata, project folders, exported backups, observations, tags, trends, memos, and screenshots containing private research data should not be committed to GitHub.
 
-## Privacy and Data Safety
+See [PRIVACY.md](PRIVACY.md) for a more detailed privacy and storage note.
 
-- No project content is sent to a server.
-- No telemetry or analytics are included.
-- Folder permission is requested only after you choose a folder.
-- Browser saves show `Auto-saved`, `Saving`, `Unsaved changes`, `Save failed`, or `Export backup recommended` in the toolbar.
-- Transcript annotations retain exact text, character offsets, and surrounding context.
-- If an excerpt can no longer be matched after an external transcript edit, its annotation is retained as unresolved instead of silently moving.
+## Installation
+
+### 1. Install Node.js
+
+Install the LTS version of Node.js.
+
+### 2. Clone Or Download The Repository
+
+Use Git:
+
+```bash
+git clone <repository-url>
+cd TrendCanvas
+```
+
+Or download the repository as a ZIP file and open a terminal in the extracted folder.
+
+### 3. Install Dependencies
+
+```bash
+npm install
+```
+
+### 4. Run TrendCanvas
+
+```bash
+npm run dev
+```
+
+Open the local URL shown in the terminal, usually:
+
+```text
+http://localhost:5173/
+```
+
+If another port is shown, use the exact URL from the terminal.
+
+### 5. Use Folder Mode For Research Projects
+
+Create a private project folder outside the app source-code folder, for example:
+
+```text
+Documents/TrendCanvas_Projects/My_Study
+```
+
+## Current Status
+
+TrendCanvas is an early local-first research tool and active MVP. It is best suited for individual qualitative analysis on a local machine.
+
+Current limitations:
+
+- Collaboration and cloud-hosted project sync are not included by default.
+- Folder Mode works best in Chromium-based browsers because it uses the File System Access API.
+- Browser Mode depends on the current browser profile and should be backed up regularly.
+- Synced folders can create conflict copies if the same project is edited from multiple computers.
+- Markdown and plain text transcripts are supported.
+- PDF, OCR, audio transcription, backend collaboration, automatic AI analysis, and packaged desktop installation are not part of the current release.
+
+Use Folder Mode for research projects and export backups regularly.
+
+## Roadmap
+
+Possible future directions include:
+
+- Richer evidence board workflows
+- Stronger quote bank search and export
+- More structured finding and contribution support
+- Optional local AI support
+- Collaboration workflows
+- Packaged desktop app distribution
+
+These are future directions, not current features.
+
+## Troubleshooting
+
+### The local URL does not open
+
+Check that `npm run dev` is still running. If the terminal process stopped, run it again.
+
+### `npm` is not found
+
+Install Node.js LTS, then reopen the terminal and try again.
+
+### The port changed from 5173 to 5174
+
+This is normal if another process is already using port 5173. Open the exact URL shown in the terminal.
+
+### TrendCanvas asks to reconnect the project folder
+
+Browsers control folder permissions. Choose the same project folder again. The project files remain in the folder even when reconnect is required.
+
+### Data is not visible after reload
+
+Check the current mode in the top bar.
+
+- In Folder Mode, reconnect the same project folder.
+- In Browser Mode, confirm you are using the same browser, browser profile, hostname, and port.
+- Use `Check Project Storage` from the app utilities menu.
+
+## GitHub Safety
+
+GitHub should contain app source code, documentation, tests, and synthetic sample data only.
+
+Before every public commit or push:
+
+```bash
+npm test
+npm run build
+git status
+```
+
+Review the changed files and use [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 ## Verification
 
@@ -113,21 +216,6 @@ npm test
 npm run build
 ```
 
-## Simple Manual Test Checklist
+## License
 
-- Open Folder Mode.
-- Create a fake transcript.
-- Save the transcript and add a little metadata.
-- Reload the page.
-- Reconnect the folder if the browser asks.
-- Confirm the transcript still exists.
-- Export Backup.
-
-## Current Limitations
-
-- File System Access API support is strongest in Chromium browsers.
-- TrendCanvas is single-researcher software; it does not merge concurrent edits.
-- Browser and synced-folder quota, permission, and conflict behavior depend on the browser and sync provider.
-- Transcript editing inside the app is intentionally limited; external edits can require annotation re-anchoring.
-- The theory canvas stores node positions but does not yet provide free-form drawing or edge-label editing.
-- Markdown and plain text are supported. PDF, OCR, audio, backend collaboration, and automatic AI analysis are outside this release.
+No open-source license has been chosen yet. MIT is a good default if broad reuse is the goal, but the project owner should approve the license before adding it.

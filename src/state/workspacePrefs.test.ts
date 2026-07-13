@@ -16,8 +16,8 @@ describe("workspacePrefs", () => {
   });
 
   it("persists folder workspace preferences", () => {
-    writeWorkspacePrefs({ mode: "folder", folderLabel: "Anticipatory_Care_Study", folderPath: "/Users/test/Anticipatory_Care_Study" });
-    expect(readWorkspacePrefs()).toEqual({ mode: "folder", folderLabel: "Anticipatory_Care_Study", folderPath: "/Users/test/Anticipatory_Care_Study" });
+    writeWorkspacePrefs({ mode: "folder", folderLabel: "Demo_Study", folderPath: "/Users/test/Documents/TrendCanvas_Projects/Demo_Study" });
+    expect(readWorkspacePrefs()).toEqual({ mode: "folder", folderLabel: "Demo_Study", folderPath: "/Users/test/Documents/TrendCanvas_Projects/Demo_Study" });
     clearWorkspacePrefs();
     expect(readWorkspacePrefs()).toBeNull();
   });

@@ -87,15 +87,15 @@ describe("FolderProjectRepository", () => {
 
   it("inspects a selected parent folder without treating it as a project", async () => {
     const root = new MockDirectoryHandle("TrendCanvas_Projects");
-    const nested = await root.getDirectoryHandle("Anticipatory_Care_Study", { create: true });
+    const nested = await root.getDirectoryHandle("Demo_Study", { create: true });
     await nested.getDirectoryHandle("transcripts", { create: true });
 
-    const summary = await FolderProjectRepository.inspect(root as unknown as FileSystemDirectoryHandle, "/Users/tzu-yuweng/Documents/TrendCanvas_Projects");
+    const summary = await FolderProjectRepository.inspect(root as unknown as FileSystemDirectoryHandle, "/Users/test/Documents/TrendCanvas_Projects");
 
     expect(summary.label).toBe("TrendCanvas_Projects");
     expect(summary.hasProjectJson).toBe(false);
     expect(summary.hasNestedProjects).toBe(true);
-    expect(summary.nestedProjectNames).toEqual(["Anticipatory_Care_Study"]);
+    expect(summary.nestedProjectNames).toEqual(["Demo_Study"]);
   });
 
   it("writes and reopens a full synthetic project", async () => {

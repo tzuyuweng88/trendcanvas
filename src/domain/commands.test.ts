@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyProject } from "./project";
-import { archiveDocument, createObservationFromSelection, createTrend, deleteDocument, deleteTrend, linkTrendToInsight, mergeTags, promoteTrendToInsight, renameProject, restoreDocument, updateDocumentContent } from "./commands";
+import { archiveDocument, createObservationFromSelection, createTrend, deleteDocument, deleteTrend, linkTrendToInsight, mergeTags, mergeTrends, promoteTrendToInsight, renameProject, restoreDocument, updateDocumentContent, updateDocumentMemo, updateObservationMemo, updateTrendMemo } from "./commands";
 
 describe("research commands", () => {
   it("creates an annotation, observation, and deduplicated tags from a selection", () => {
@@ -20,8 +20,8 @@ describe("research commands", () => {
 
   it("promotes a trend into a traceable theoretical insight", () => {
     const project = createEmptyProject("Study");
-    project.trends.push({ schemaVersion: 3, id: "T0001", title: "Invisible knowledge", description: "", patternIds: [], observationIds: ["A0001"], memoIds: [], status: "supported", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
-    const next = promoteTrendToInsight(project, "T0001", "Caregiver knowledge is infrastructural", "Evidence across participants");
+    project.trends.push({ schemaVersion: 3, id: "T0001", title: "Informal coordination", description: "", patternIds: [], observationIds: ["A0001"], memoIds: [], status: "supported", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+    const next = promoteTrendToInsight(project, "T0001", "Coordination work is infrastructural", "Evidence across participants");
     expect(next.insights[0]).toMatchObject({ trendIds: ["T0001"], supportingObservationIds: ["A0001"], confidence: "tentative" });
   });
 
@@ -106,10 +106,27 @@ describe("research commands", () => {
       schemaVersion: 3, id: "D1", filename: "P1.md", title: "P1", kind: "interview", metadata: {}, content: "A useful quote.", contentHash: "", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
     });
     const next = createObservationFromSelection(project, {
-      documentId: "D1", startOffset: 0, endOffset: 14, quote: "A useful quote", note: "Analytic note", author: "TY", color: "important", tagNames: [], trendIds: [], newTrendTitle: "Caregivers detect decline before clinical validation",
+      documentId: "D1", startOffset: 0, endOffset: 14, quote: "A useful quote", note: "Analytic note", author: "TY", color: "important", tagNames: [], trendIds: [], newTrendTitle: "Researchers recover context after interruptions",
     });
     expect(next.trends).toHaveLength(1);
     expect(next.observations[0].trendIds).toEqual([next.trends[0].id]);
+    expect(next.trends[0].observationIds).toEqual([next.observations[0].id]);
+  });
+
+  it("links an observation to an existing trend without creating a duplicate", () => {
+    const project = createEmptyProject("Study");
+    project.documents.push({
+      schemaVersion: 3, id: "D1", filename: "P1.md", title: "P1", kind: "interview", metadata: {}, content: "A useful quote.", contentHash: "", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+    project.trends.push({ schemaVersion: 3, id: "T0001", title: "Researchers recover context after interruptions", description: "", patternIds: [], observationIds: [], memoIds: [], status: "emerging", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+
+    const next = createObservationFromSelection(project, {
+      documentId: "D1", startOffset: 0, endOffset: 14, quote: "A useful quote", note: "Analytic note", author: "TY", color: "important", tagNames: [], trendIds: ["T0001"], newTrendTitle: "",
+    });
+
+    expect(next.trends).toHaveLength(1);
+    expect(next.observations[0].quote).toBe("A useful quote");
+    expect(next.observations[0].trendIds).toEqual(["T0001"]);
     expect(next.trends[0].observationIds).toEqual([next.observations[0].id]);
   });
 
@@ -131,7 +148,7 @@ describe("research commands", () => {
     const project = createEmptyProject("Study");
     project.tags.push(
       { schemaVersion: 3, id: "TAG-1", name: "ff", color: "#e8eef7", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
-      { schemaVersion: 3, id: "TAG-2", name: "caregiver expertise", color: "#e8eef7", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
+      { schemaVersion: 3, id: "TAG-2", name: "coordination", color: "#e8eef7", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
     );
     project.observations.push({
       schemaVersion: 3, id: "A0001", documentId: "D1", quote: "Quote", note: "Note", author: "TY", tagIds: ["TAG-1"], patternIds: [], trendIds: [], memoIds: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
@@ -141,20 +158,64 @@ describe("research commands", () => {
     expect(next.observations[0].tagIds).toEqual(["TAG-2"]);
   });
 
+  it("merges a source trend into a target trend without deleting observations or quotes", () => {
+    const project = createEmptyProject("Study");
+    project.trends.push(
+      { schemaVersion: 3, id: "T0001", title: "Context recovery", description: "Source note", patternIds: [], observationIds: ["A0001"], memoIds: ["M0001"], status: "emerging", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
+      { schemaVersion: 3, id: "T0002", title: "Researchers recover context after interruptions", description: "Target note", patternIds: [], observationIds: ["A0002"], memoIds: ["M0002"], status: "supported", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
+    );
+    project.observations.push(
+      { schemaVersion: 3, id: "A0001", documentId: "D1", quote: "I had to reopen three notes before the meeting made sense again.", note: "Participant rebuilds context after interruption", author: "TY", tagIds: [], patternIds: [], trendIds: ["T0001"], memoIds: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
+      { schemaVersion: 3, id: "A0002", documentId: "D2", quote: "The shared board helped everyone remember why the decision changed.", note: "Visible artifacts support context recovery", author: "TY", tagIds: [], patternIds: [], trendIds: ["T0002"], memoIds: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
+    );
+    project.insights.push({ schemaVersion: 3, id: "I0001", title: "Insight", claim: "Insight", rationale: "", trendIds: ["T0001"], supportingObservationIds: ["A0001"], contradictingObservationIds: [], memoIds: [], confidence: "tentative", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+
+    const next = mergeTrends(project, "T0001", "T0002");
+
+    expect(next.observations).toHaveLength(2);
+    expect(next.observations.map((item) => item.quote)).toContain("I had to reopen three notes before the meeting made sense again.");
+    expect(next.observations.find((item) => item.id === "A0001")?.trendIds).toEqual(["T0002"]);
+    expect(next.trends.find((item) => item.id === "T0002")?.observationIds).toEqual(["A0002", "A0001"]);
+    expect(next.trends.find((item) => item.id === "T0002")?.memoIds).toEqual(["M0002", "M0001"]);
+    expect(next.trends.find((item) => item.id === "T0001")?.archivedAt).toBeTruthy();
+    expect(next.insights[0].trendIds).toEqual(["T0002"]);
+    expect(next.insights[0].supportingObservationIds).toEqual(["A0001"]);
+  });
+
   it("renames the project for clearer folder identity", () => {
     const project = createEmptyProject("TrendCanvas_Projects");
-    const next = renameProject(project, "Anticipatory_Care_Study");
-    expect(next.name).toBe("Anticipatory_Care_Study");
+    const next = renameProject(project, "Demo_Study");
+    expect(next.name).toBe("Demo_Study");
   });
 
   it("links a trend to an insight and carries over supporting observations", () => {
     const project = createEmptyProject("Study");
-    project.trends.push({ schemaVersion: 3, id: "T0001", title: "Invisible expertise", description: "", patternIds: [], observationIds: ["A0001"], memoIds: [], status: "supported", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+    project.trends.push({ schemaVersion: 3, id: "T0001", title: "Informal coordination", description: "", patternIds: [], observationIds: ["A0001"], memoIds: [], status: "supported", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
     project.insights.push({ schemaVersion: 3, id: "I0001", title: "Insight", claim: "Insight", rationale: "", trendIds: [], supportingObservationIds: [], contradictingObservationIds: [], memoIds: [], confidence: "tentative", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
 
     const next = linkTrendToInsight(project, "T0001", "I0001");
 
     expect(next.insights[0].trendIds).toEqual(["T0001"]);
     expect(next.insights[0].supportingObservationIds).toEqual(["A0001"]);
+  });
+
+  it("updates transcript, observation, and trend memos without changing evidence links", () => {
+    const project = createEmptyProject("Study");
+    project.documents.push({
+      schemaVersion: 3, id: "D1", filename: "P1.md", title: "P1", kind: "interview", metadata: {}, content: "Quote text.", contentHash: "", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+    project.observations.push({
+      schemaVersion: 3, id: "A0001", documentId: "D1", quote: "Quote text.", note: "Old observation memo", author: "TY", tagIds: ["TAG-1"], patternIds: [], trendIds: ["T0001"], memoIds: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+    project.trends.push({ schemaVersion: 3, id: "T0001", title: "Informal coordination", description: "Old trend memo", patternIds: [], observationIds: ["A0001"], memoIds: [], status: "emerging", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+
+    const withTranscriptMemo = updateDocumentMemo(project, "D1", "Participant repeatedly describes context recovery.");
+    const withObservationMemo = updateObservationMemo(withTranscriptMemo, "A0001", "Quote shows how artifacts support coordination.");
+    const next = updateTrendMemo(withObservationMemo, "T0001", "May support a CHI finding.");
+
+    expect(next.documents[0].metadata.memo).toBe("Participant repeatedly describes context recovery.");
+    expect(next.observations[0].note).toBe("Quote shows how artifacts support coordination.");
+    expect(next.observations[0]).toMatchObject({ quote: "Quote text.", tagIds: ["TAG-1"], trendIds: ["T0001"] });
+    expect(next.trends[0]).toMatchObject({ description: "May support a CHI finding.", observationIds: ["A0001"] });
   });
 });

@@ -1,4 +1,54 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
-.DS_Store
+build/
+.vite/
+
+# Local environment and secrets
+.env
+.env.*
 *.local
+*.key
+*.pem
+*.p12
+*.pfx
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# TrendCanvas private research projects and backups
+TrendCanvas_Projects/
+TrendCanvas_Backups/
+TrendCanvas_Project*/
+**/TrendCanvas_Projects/
+**/TrendCanvas_Backups/
+
+# Folder Mode project data. Do not commit real research materials.
+**/project.json
+**/transcripts/
+**/annotations/
+**/observations/
+**/tags/
+**/patterns/
+**/trends/
+**/memos/
+**/insights/
+**/contributions/
+**/canvas/
+**/exports/
+
+# Exported backups
+**/*Backup*.json
+**/*backup*.json
+**/*BACKUP*.json
+**/*export*.json
+**/*Export*.json
+*.backup.json
+*.Backup.json

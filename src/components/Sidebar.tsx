@@ -1,5 +1,6 @@
 import { Archive, FileText, FolderPlus, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { updateDocumentMemo } from "../domain/commands";
 import { hashContent, nowIso, recordBase, slug } from "../domain/project";
 import type { DocumentRecord, Project } from "../types";
 
@@ -74,6 +75,7 @@ export function DocumentWorkspace({ project, selectedDocumentId, onArchiveDocume
         <label>Document type<select value={selected.kind} onChange={(event) => onUpdateProject((current) => ({ ...current, documents: current.documents.map((item) => item.id === selected.id ? { ...item, kind: event.target.value as typeof item.kind } : item) }))}><option value="interview">Interview</option><option value="field-note">Field note</option><option value="other">Other</option></select></label>
         {[["Role", "role"], ["Interview date", "date"], ["Researcher", "researcher"]].map(([label, key]) => <label key={key}>{label}<input value={selected.metadata[key] || ""} onChange={(event) => updateMetadata(key, event.target.value)} placeholder="Add…" /></label>)}
       </div> : null}
+      <label className="memo-field transcript-memo"><span>Transcript memo</span><small>Notes about the whole participant or interview.</small><textarea rows={4} value={selected.metadata.memo || ""} onChange={(event) => onUpdateProject((current) => updateDocumentMemo(current, selected.id, event.target.value))} placeholder="This participant repeatedly describes rebuilding context after interruptions." /></label>
       <div className="document-tags"><span>Tags in document</span>{documentTags.length ? <div>{documentTags.map((tag) => <em style={{ backgroundColor: tag.color }} key={tag.id}>{tag.name}</em>)}</div> : <small>No tags yet</small>}</div>
       {!selected.metadata._archivedAt ? <button className="neutral-text" onClick={() => onArchiveDocument(selected.id)}><Archive size={13} />Archive transcript</button> : <button className="neutral-text" onClick={() => onRestoreDocument(selected.id)}><RotateCcw size={13} />Restore transcript</button>}
       <button className="danger-text" onClick={() => { setDeleteDialog({ id: selected.id, title: selected.title }); setDeleteMode("delete-linked"); }}><Trash2 size={13} />Delete transcript permanently</button>
