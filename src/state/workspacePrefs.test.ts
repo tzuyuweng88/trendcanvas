@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearWorkspacePrefs, readWorkspacePrefs, writeSelectedDocument, writeWorkspacePrefs, readSelectedDocument } from "./workspacePrefs";
+import { clearWorkspacePrefs, readSelectedDocument, readThinkingCanvasPrefs, readWorkspacePrefs, updateWorkspacePrefs, writeSelectedDocument, writeThinkingCanvasPrefs, writeWorkspacePrefs } from "./workspacePrefs";
 
 const storage = new Map<string, string>();
 const localStorageMock = {
@@ -20,6 +20,35 @@ describe("workspacePrefs", () => {
     expect(readWorkspacePrefs()).toEqual({ mode: "folder", folderLabel: "Demo_Study", folderPath: "/Users/test/Documents/TrendCanvas_Projects/Demo_Study" });
     clearWorkspacePrefs();
     expect(readWorkspacePrefs()).toBeNull();
+  });
+
+  it("preserves canvas preferences when workspace mode changes", () => {
+    writeWorkspacePrefs({
+      mode: "folder",
+      folderLabel: "Demo_Study",
+      folderPath: "/Users/test/Documents/TrendCanvas_Projects/Demo_Study",
+      thinkingCanvas: { open: true, mode: "expanded", height: 420, tab: "compare" },
+    });
+
+    updateWorkspacePrefs({ mode: "browser" });
+
+    expect(readWorkspacePrefs()).toEqual({
+      mode: "browser",
+      folderLabel: "Demo_Study",
+      folderPath: "/Users/test/Documents/TrendCanvas_Projects/Demo_Study",
+      thinkingCanvas: { open: true, mode: "expanded", height: 420, tab: "compare" },
+    });
+  });
+
+  it("stores thinking canvas preferences separately", () => {
+    writeWorkspacePrefs({ mode: "browser" });
+    writeThinkingCanvasPrefs({ open: true, mode: "fullscreen", height: 540, tab: "theory" });
+
+    expect(readThinkingCanvasPrefs()).toEqual({ open: true, mode: "fullscreen", height: 540, tab: "theory" });
+    expect(readWorkspacePrefs()).toEqual({
+      mode: "browser",
+      thinkingCanvas: { open: true, mode: "fullscreen", height: 540, tab: "theory" },
+    });
   });
 
   it("persists the last selected transcript for a project", () => {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import ReactFlow, { Background, Controls, Handle, MarkerType, MiniMap, Position, type Edge, type Node, type NodeProps } from "reactflow";
 import "reactflow/dist/style.css";
 import { ArrowRight, ChevronDown, FileText, Lightbulb, Plus, Sparkles } from "lucide-react";
+import { ExpandableText } from "./ExpandableText";
 import { linkObservationToTrend, linkTrendToInsight, updateObservationMemo, updateTrendMemo } from "../domain/commands";
 import { nextId, nowIso, recordBase } from "../domain/project";
 import type { Contribution, Observation, Project, TheoreticalInsight } from "../types";
@@ -185,7 +186,7 @@ function TheoryCreator({ kind, project, onClose, onUpdateProject }: { kind: "ins
 
 function CompareView({ project, onSelectDocument }: Pick<Props, "project" | "onSelectDocument">) {
   const dimensions = project.trends.length ? project.trends : project.patterns;
-  return <div className="compare-view"><div className="compare-heading"><div><h3>Compare evidence across participants</h3><p>Cells show linked observations. Empty cells make missing evidence visible.</p></div></div>{project.documents.length === 0 || dimensions.length === 0 ? <div className="empty-state large"><strong>Comparison needs documents and trends</strong><span>Create observations and connect them to patterns or trends first.</span></div> : <div className="comparison-table" style={{ gridTemplateColumns: `220px repeat(${project.documents.length}, minmax(180px, 1fr))` }}><div className="comparison-corner">Analytical direction</div>{project.documents.map((document) => <button className="comparison-document" key={document.id} onClick={() => onSelectDocument(document.id)}>{document.participantLabel || document.title}<small>{document.title}</small></button>)}{dimensions.flatMap((dimension) => [<div className="comparison-label" key={`label-${dimension.id}`}><strong>{dimension.title}</strong><small>{dimension.status}</small></div>, ...project.documents.map((document) => { const observations = project.observations.filter((item) => item.documentId === document.id && ("trendIds" in item ? item.trendIds.includes(dimension.id) || item.patternIds.includes(dimension.id) : false)); return <div className={`comparison-cell ${observations.length ? "has-evidence" : ""}`} key={`${dimension.id}-${document.id}`}>{observations.length ? observations.map((item) => <blockquote key={item.id}>“{truncate(item.quote, 90)}”<small>{item.id}</small></blockquote>) : <span>No linked evidence</span>}</div>; })])}</div>}</div>;
+  return <div className="compare-view"><div className="compare-heading"><div><h3>Compare evidence across participants</h3><p>Cells show linked observations. Empty cells make missing evidence visible.</p></div></div>{project.documents.length === 0 || dimensions.length === 0 ? <div className="empty-state large"><strong>Comparison needs documents and trends</strong><span>Create observations and connect them to patterns or trends first.</span></div> : <div className="comparison-table" style={{ gridTemplateColumns: `220px repeat(${project.documents.length}, minmax(180px, 1fr))` }}><div className="comparison-corner">Analytical direction</div>{project.documents.map((document) => <button className="comparison-document" key={document.id} onClick={() => onSelectDocument(document.id)}>{document.participantLabel || document.title}<small>{document.title}</small></button>)}{dimensions.flatMap((dimension) => [<div className="comparison-label" key={`label-${dimension.id}`}><strong>{dimension.title}</strong><small>{dimension.status}</small></div>, ...project.documents.map((document) => { const observations = project.observations.filter((item) => item.documentId === document.id && ("trendIds" in item ? item.trendIds.includes(dimension.id) || item.patternIds.includes(dimension.id) : false)); return <div className={`comparison-cell ${observations.length ? "has-evidence" : ""}`} key={`${dimension.id}-${document.id}`}>{observations.length ? observations.map((item) => <blockquote key={item.id}><ExpandableText buttonClassName="text-expand-button compact" className="comparison-quote" previewLength={90} text={`“${item.quote}”`} /><small>{item.id}</small></blockquote>) : <span>No linked evidence</span>}</div>; })])}</div>}</div>;
 }
 
 function buildTheoryGraph(project: Project, expandedIds: Record<string, boolean>, onToggle: (id: string) => void, onViewEvidence: (entity: TheoryEntity) => void): { nodes: Node[]; edges: Edge[] } {
@@ -210,7 +211,7 @@ function buildTheoryGraph(project: Project, expandedIds: Record<string, boolean>
         position: project.canvas.nodes[id] || { x, y: 35 + index * 165 },
         data: {
           level,
-          title: "title" in item ? item.title : truncate(item.note || item.quote, 110),
+          title: "title" in item ? item.title : item.note || item.quote || item.id,
           subtitle: getNodeSubtitle(project, item),
           expanded,
           preview: getNodePreview(project, item),
@@ -247,12 +248,12 @@ function TheoryNodeCard({ id, data }: NodeProps<TheoryNodeData & { entity: Theor
       <ChevronDown size={14} className={data.expanded ? "" : "rotate-180"} />
     </button>
     <small>{data.level}</small>
-    <strong>{data.title}</strong>
-    {data.subtitle ? <span>{data.subtitle}</span> : null}
+    <strong title={data.title}>{data.title}</strong>
+    {data.subtitle ? <span title={data.subtitle}>{data.subtitle}</span> : null}
     {data.expanded ? <div className="node-preview">
       {data.preview ? <>
-        <p>{data.preview.primary}</p>
-        {data.preview.secondary ? <span>{data.preview.secondary}</span> : null}
+        <ExpandableText buttonClassName="text-expand-button compact" className="node-preview-text" previewLength={110} text={data.preview.primary} />
+        {data.preview.secondary ? <ExpandableText buttonClassName="text-expand-button compact" className="node-preview-meta" previewLength={130} text={data.preview.secondary} /> : null}
       </> : <em>{data.emptyMessage}</em>}
     </div> : null}
     {canViewEvidence ? <div className="node-actions">
@@ -409,8 +410,8 @@ function getNodePreview(project: Project, item: Observation | Project["trends"][
     const document = project.documents.find((doc) => doc.id === item.documentId);
     const trend = project.trends.find((trendItem) => trendItem.id === item.trendIds[0]);
     return {
-      primary: item.note ? truncate(item.note, 96) : "No memo yet.",
-      secondary: item.quote ? `Quote: ${truncate(item.quote, 110)}${document ? ` · ${document.participantLabel || document.title}` : ""}` : trend?.title || "This observation is not linked to a source quote.",
+      primary: item.note || "No memo yet.",
+      secondary: item.quote ? `Quote: ${item.quote}${document ? ` · ${document.participantLabel || document.title}` : ""}` : trend?.title || "This observation is not linked to a source quote.",
     };
   }
   if ("observationIds" in item) {
@@ -418,7 +419,7 @@ function getNodePreview(project: Project, item: Observation | Project["trends"][
     const firstObservation = observations[0];
     return firstObservation ? {
       primary: `${observations.length} linked observation${observations.length === 1 ? "" : "s"}.`,
-      secondary: firstObservation.quote ? `Example quote: ${truncate(firstObservation.quote, 110)}` : truncate(firstObservation.note || "This trend has no linked evidence yet.", 110),
+      secondary: firstObservation.quote ? `Example quote: ${firstObservation.quote}` : firstObservation.note || "This trend has no linked evidence yet.",
     } : {
       primary: "This trend has no linked evidence yet.",
       secondary: "Drag observations into this trend or link them from the notebook.",
