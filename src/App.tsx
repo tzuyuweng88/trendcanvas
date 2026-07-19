@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleCheckBig, CloudOff, Download, FolderOpen, HelpCircle, Settings2, ShieldCheck, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleCheckBig, CloudOff, Download, FolderOpen, HelpCircle, Maximize2, Minimize2, PanelsTopLeft, Settings2, ShieldCheck, Upload } from "lucide-react";
 import { DocumentWorkspace } from "./components/Sidebar";
 import { TranscriptWorkspace } from "./components/TranscriptReader";
 import { ResearchNotebook, type NotebookTab } from "./components/ObservationPanel";
@@ -9,7 +9,8 @@ import { archiveDocument, deleteDocument, renameProject, restoreDocument } from 
 import { hashContent, nowIso, recordBase } from "./domain/project";
 import { parseProjectBackup } from "./repositories/projectRepository";
 import { ProjectSessionProvider, useProjectSession } from "./state/ProjectSession";
-import { readSelectedDocument, writeSelectedDocument } from "./state/workspacePrefs";
+import { CANVAS_BAR_HEIGHT, CANVAS_DEFAULT_HEIGHT, CANVAS_KEYBOARD_STEP, clampCanvasHeight, defaultCanvasHeight, normalizeCanvasMode, resizeCanvasHeight } from "./state/thinkingCanvasLayout";
+import { readSelectedDocument, readThinkingCanvasPrefs, writeSelectedDocument, writeThinkingCanvasPrefs, type ThinkingCanvasMode, type ThinkingCanvasTab } from "./state/workspacePrefs";
 import type { DocumentRecord, Project } from "./types";
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
 }
 
 function Workspace() {
+  const initialCanvasPrefs = useMemo(() => readThinkingCanvasPrefs(), []);
   const {
     project,
     repository,
@@ -37,8 +39,10 @@ function Workspace() {
   } = useProjectSession();
   const [selectedDocumentId, setSelectedDocumentId] = useState("");
   const [notebookTab, setNotebookTab] = useState<NotebookTab>("observations");
-  const [canvasOpen, setCanvasOpen] = useState(false);
-  const [canvasTab, setCanvasTab] = useState<"theory" | "compare" | "export">("theory");
+  const [canvasOpen, setCanvasOpen] = useState(initialCanvasPrefs?.open ?? false);
+  const [canvasTab, setCanvasTab] = useState<ThinkingCanvasTab>(initialCanvasPrefs?.tab || "theory");
+  const [canvasMode, setCanvasMode] = useState<ThinkingCanvasMode>(normalizeCanvasMode(initialCanvasPrefs?.open ?? false, initialCanvasPrefs?.mode));
+  const [canvasHeight, setCanvasHeight] = useState(initialCanvasPrefs?.height || CANVAS_DEFAULT_HEIGHT);
   const [focusObservationId, setFocusObservationId] = useState("");
   const [lastBackupProjectUpdatedAt, setLastBackupProjectUpdatedAt] = useState("");
   const [backupMessage, setBackupMessage] = useState("");
@@ -47,6 +51,7 @@ function Workspace() {
   const [storageCheck, setStorageCheck] = useState<null | { mode: string; path: string; projectJsonExists: boolean; transcripts: number; observations: number; canWrite: boolean; lastSavedAt: string }>(null);
   const restoreRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const resizeStateRef = useRef<null | { pointerId: number; startY: number; startHeight: number }>(null);
 
   useEffect(() => {
     if (!project) return;
@@ -57,6 +62,37 @@ function Workspace() {
   useEffect(() => {
     if (project && selectedDocumentId) writeSelectedDocument(project.id, selectedDocumentId);
   }, [project, selectedDocumentId]);
+
+  useEffect(() => {
+    const viewportHeight = typeof window === "undefined" ? 900 : window.innerHeight;
+    setCanvasHeight((current) => clampCanvasHeight(current || defaultCanvasHeight(canvasMode, viewportHeight), viewportHeight));
+  }, [canvasMode]);
+
+  useEffect(() => {
+    function handleResize() {
+      setCanvasHeight((current) => clampCanvasHeight(current, window.innerHeight));
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && canvasOpen && canvasMode === "fullscreen") {
+        setCanvasMode("expanded");
+      }
+    }
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [canvasMode, canvasOpen]);
+
+  useEffect(() => {
+    writeThinkingCanvasPrefs({
+      open: canvasOpen,
+      mode: canvasMode,
+      height: canvasHeight,
+      tab: canvasTab,
+    });
+  }, [canvasHeight, canvasMode, canvasOpen, canvasTab]);
 
   const selectedId = selectedDocumentId && project?.documents.some((item) => item.id === selectedDocumentId) ? selectedDocumentId : project?.documents[0]?.id || "";
   const selectedDocument = project?.documents.find((item) => item.id === selectedId);
@@ -229,6 +265,72 @@ function Workspace() {
     setFocusObservationId(observationId);
   }
 
+  function openCanvas(nextTab?: ThinkingCanvasTab) {
+    if (nextTab) setCanvasTab(nextTab);
+    setCanvasOpen(true);
+    setCanvasMode((current) => normalizeCanvasMode(true, current));
+    setCanvasHeight((current) => current || defaultCanvasHeight(canvasMode, window.innerHeight));
+  }
+
+  function minimizeCanvas() {
+    setCanvasOpen(false);
+  }
+
+  function applyCanvasMode(nextMode: ThinkingCanvasMode) {
+    setCanvasOpen(true);
+    setCanvasMode(nextMode);
+    setCanvasHeight((current) => {
+      const viewportHeight = window.innerHeight;
+      if (nextMode === "expanded" && current < CANVAS_DEFAULT_HEIGHT + 40) return defaultCanvasHeight(nextMode, viewportHeight);
+      return clampCanvasHeight(current, viewportHeight);
+    });
+  }
+
+  function handleResizePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!canvasOpen || canvasMode === "fullscreen") return;
+    resizeStateRef.current = { pointerId: event.pointerId, startY: event.clientY, startHeight: canvasHeight };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function handleResizePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const state = resizeStateRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    const delta = state.startY - event.clientY;
+    setCanvasHeight(resizeCanvasHeight(state.startHeight, delta, window.innerHeight));
+  }
+
+  function handleResizePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (resizeStateRef.current?.pointerId === event.pointerId) {
+      resizeStateRef.current = null;
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleResizeKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!canvasOpen || canvasMode === "fullscreen") return;
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setCanvasHeight((current) => resizeCanvasHeight(current, CANVAS_KEYBOARD_STEP, window.innerHeight));
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setCanvasHeight((current) => resizeCanvasHeight(current, -CANVAS_KEYBOARD_STEP, window.innerHeight));
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      setCanvasHeight(clampCanvasHeight(240, window.innerHeight));
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      setCanvasHeight(clampCanvasHeight(window.innerHeight, window.innerHeight));
+    }
+  }
+
+  const canvasGridClass = canvasOpen ? `canvas-open canvas-${canvasMode}` : "";
+  const canvasStyle = canvasOpen && canvasMode !== "fullscreen"
+    ? { gridTemplateRows: `minmax(0, 1fr) ${CANVAS_BAR_HEIGHT + canvasHeight}px` }
+    : undefined;
+
   return (
     <main className="app-shell">
       <header className="workspace-header">
@@ -256,12 +358,35 @@ function Workspace() {
         <input ref={restoreRef} className="hidden" accept=".json,application/json" type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void file.text().then((text) => { restoreProject(parseProjectBackup(text)); setLastBackupProjectUpdatedAt(""); }); }} />
       </header>
       {error ? <div className="error-banner">{error}<button onClick={() => void useBrowserProject()}>Use browser project</button></div> : null}
-      <div className={`workspace-grid ${canvasOpen ? "canvas-open" : ""}`}>
+      <div className={`workspace-grid ${canvasGridClass}`} style={canvasStyle}>
         <DocumentWorkspace project={currentProject} selectedDocumentId={selectedId} onArchiveDocument={handleArchiveDocument} onDeleteDocument={handleDeleteDocument} onImport={() => importRef.current?.click()} onRestoreDocument={handleRestoreDocument} onSelectDocument={setSelectedDocumentId} onUpdateProject={updateProject} />
-        <TranscriptWorkspace document={selectedDocument} focusObservationId={focusObservationId} onFocusHandled={() => setFocusObservationId("")} project={currentProject} onOpenNotebook={() => setNotebookTab("observations")} onUpdateProject={updateProject} />
+        <TranscriptWorkspace document={selectedDocument} focusObservationId={focusObservationId} onFocusHandled={() => setFocusObservationId("")} project={currentProject} onOpenNotebook={(tab) => setNotebookTab(tab || "observations")} onUpdateProject={updateProject} />
         <ResearchNotebook activeTab={notebookTab} project={currentProject} selectedDocumentId={selectedId} onSelectDocument={setSelectedDocumentId} onTabChange={setNotebookTab} onUpdateProject={updateProject} />
         <section className={`thinking-shell ${canvasOpen ? "open" : "closed"}`}>
-          <div className="thinking-bar"><div className="thinking-tabs"><strong>Thinking Canvas</strong><button className={canvasTab === "theory" ? "active" : ""} onClick={() => { setCanvasTab("theory"); setCanvasOpen(true); }}>Theory map</button><button className={canvasTab === "compare" ? "active" : ""} onClick={() => { setCanvasTab("compare"); setCanvasOpen(true); }}>Compare</button><button className={canvasTab === "export" ? "active" : ""} onClick={() => { setCanvasTab("export"); setCanvasOpen(true); }}>Export</button></div><div className="thinking-actions">{!canvasOpen ? <button className="secondary-button compact" onClick={() => { setCanvasTab("theory"); setCanvasOpen(true); }}>Open Theory Map</button> : null}<button className="icon-button" onClick={() => setCanvasOpen((value) => !value)} title={canvasOpen ? "Collapse canvas" : "Open canvas"}><ChevronDown className={canvasOpen ? "" : "rotate-180"} size={16} /></button></div></div>
+          {canvasOpen && canvasMode !== "fullscreen" ? <button
+            aria-label="Resize Thinking Canvas"
+            aria-orientation="horizontal"
+            aria-valuemax={Math.max(240, window.innerHeight - 180)}
+            aria-valuemin={240}
+            aria-valuenow={canvasHeight}
+            className="canvas-resize-handle"
+            onKeyDown={handleResizeKeyDown}
+            onPointerDown={handleResizePointerDown}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={handleResizePointerUp}
+            onPointerCancel={handleResizePointerUp}
+            title="Resize Thinking Canvas"
+            type="button"
+          ><span /><span /></button> : null}
+          <div className="thinking-bar"><div className="thinking-tabs"><strong>Thinking Canvas</strong><button aria-pressed={canvasTab === "theory"} className={canvasTab === "theory" ? "active" : ""} onClick={() => openCanvas("theory")}>Theory map</button><button aria-pressed={canvasTab === "compare"} className={canvasTab === "compare" ? "active" : ""} onClick={() => openCanvas("compare")}>Compare</button><button aria-pressed={canvasTab === "export"} className={canvasTab === "export" ? "active" : ""} onClick={() => openCanvas("export")}>Export</button></div><div className="thinking-actions">{!canvasOpen ? <button className="secondary-button compact" onClick={() => openCanvas("theory")}>Open Thinking Canvas</button> : <>
+            <div aria-label="Thinking Canvas display mode" className="canvas-mode-group" role="group">
+              <button aria-pressed={canvasMode === "docked"} className={`icon-button ${canvasMode === "docked" ? "active" : ""}`} onClick={() => applyCanvasMode("docked")} title="Docked view"><PanelsTopLeft size={15} /></button>
+              <button aria-pressed={canvasMode === "expanded"} className={`icon-button ${canvasMode === "expanded" ? "active" : ""}`} onClick={() => applyCanvasMode("expanded")} title="Expanded view"><Maximize2 size={15} /></button>
+              <button aria-pressed={canvasMode === "fullscreen"} className={`icon-button ${canvasMode === "fullscreen" ? "active" : ""}`} onClick={() => applyCanvasMode("fullscreen")} title="Full screen view"><Maximize2 size={15} /></button>
+            </div>
+            {canvasMode !== "docked" ? <button className="secondary-button compact" onClick={() => applyCanvasMode("docked")}>Restore</button> : null}
+            <button aria-label="Minimize Thinking Canvas" className="icon-button" onClick={minimizeCanvas} title="Minimize canvas"><Minimize2 size={16} /></button>
+          </>}</div></div>
           {canvasOpen ? canvasTab === "export" ? <ExportPanel project={currentProject} /> : <ThinkingCanvas project={currentProject} mode={canvasTab} onRevealObservation={revealObservation} onUpdateProject={updateProject} onSelectDocument={setSelectedDocumentId} /> : null}
         </section>
       </div>

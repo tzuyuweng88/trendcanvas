@@ -158,6 +158,35 @@ describe("research commands", () => {
     expect(next.observations[0].tagIds).toEqual(["TAG-2"]);
   });
 
+  it("reuses an existing tag without creating a duplicate when observation input differs only by capitalization", () => {
+    const project = createEmptyProject("Study");
+    project.tags.push({ schemaVersion: 3, id: "TAG-1", name: "Medication management", color: "#e8eef7", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+    project.documents.push({
+      schemaVersion: 3, id: "D1", filename: "P1.md", title: "P1", kind: "interview", metadata: {}, content: "A useful quote.", contentHash: "", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const next = createObservationFromSelection(project, {
+      documentId: "D1", startOffset: 0, endOffset: 14, quote: "A useful quote", note: "Analytic note", author: "TY", color: "important", tagNames: ["medication MANAGEMENT"], trendIds: [],
+    });
+
+    expect(next.tags).toHaveLength(1);
+    expect(next.observations[0].tagIds).toEqual(["TAG-1"]);
+  });
+
+  it("still allows creating a new tag when no existing tag matches", () => {
+    const project = createEmptyProject("Study");
+    project.documents.push({
+      schemaVersion: 3, id: "D1", filename: "P1.md", title: "P1", kind: "interview", metadata: {}, content: "A useful quote.", contentHash: "", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const next = createObservationFromSelection(project, {
+      documentId: "D1", startOffset: 0, endOffset: 14, quote: "A useful quote", note: "Analytic note", author: "TY", color: "important", tagNames: ["Family coordination"], trendIds: [],
+    });
+
+    expect(next.tags).toHaveLength(1);
+    expect(next.tags[0].name).toBe("Family coordination");
+  });
+
   it("merges a source trend into a target trend without deleting observations or quotes", () => {
     const project = createEmptyProject("Study");
     project.trends.push(

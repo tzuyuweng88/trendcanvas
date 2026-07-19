@@ -4,7 +4,7 @@ import { FolderProjectRepository } from "../repositories/folderRepository";
 import type { FolderReconnectState, FolderSelectionSummary, ProjectRepository } from "../repositories/projectRepository";
 import type { Project, SaveState } from "../types";
 import { readSavedFolderHandle, writeSavedFolderHandle } from "./folderHandleStore";
-import { readWorkspacePrefs, writeWorkspacePrefs } from "./workspacePrefs";
+import { readWorkspacePrefs, updateWorkspacePrefs } from "./workspacePrefs";
 
 type PendingFolderSelection = FolderSelectionSummary & {
   handle: FileSystemDirectoryHandle;
@@ -106,7 +106,7 @@ export function ProjectSessionProvider({ children }: { children: ReactNode }) {
     const nextRepository = FolderProjectRepository.fromHandle(pendingFolderSelection.handle);
     setRepository(nextRepository);
     void writeSavedFolderHandle(pendingFolderSelection.handle);
-    writeWorkspacePrefs({
+    updateWorkspacePrefs({
       mode: "folder",
       folderLabel: pendingFolderSelection.label,
       folderPath: pendingFolderSelection.displayPath || folderPathHint,
@@ -126,7 +126,7 @@ export function ProjectSessionProvider({ children }: { children: ReactNode }) {
     setProject(null);
     setError("");
     setRepository(new BrowserProjectRepository());
-    writeWorkspacePrefs({ mode: "browser", folderLabel: reconnectFolder?.label, folderPath: folderPathHint });
+    updateWorkspacePrefs({ mode: "browser", folderLabel: reconnectFolder?.label, folderPath: folderPathHint });
   }
 
   return <SessionContext.Provider value={{ project, repository, saveState, error, reconnectFolder, restoringFolder, pendingFolderSelection, folderPathHint, setFolderPathHint, lastSavedAt, updateProject, openFolder, confirmPendingFolderSelection, cancelPendingFolderSelection, useBrowserProject, restoreProject: setProject }}>{children}</SessionContext.Provider>;

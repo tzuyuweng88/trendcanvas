@@ -1,4 +1,5 @@
-import { AlertTriangle, Check, CornerDownRight } from "lucide-react";
+import { AlertTriangle, Check, CircleHelp, CornerDownRight } from "lucide-react";
+import { useState } from "react";
 import { getTrendSuggestions, hasStrongTrendMatch, normalizeTrendText } from "../domain/trendSuggestions";
 import type { Project, Trend } from "../types";
 
@@ -10,11 +11,23 @@ type Props = {
   onDismissDraft: (draft: string) => void;
 };
 
-export function TrendNamingGuide() {
-  return <div className="trend-naming-guide">
-    <strong>A trend should be a repeated analytic pattern across observations, not just a topic.</strong>
-    <div><span>Good</span><ul><li>Researchers recover context after interruptions</li><li>Teams turn scattered notes into shared evidence</li><li>Repeated workflow friction becomes visible during handoff</li></ul></div>
-    <div><span>Less useful</span><ul><li>Meeting</li><li>Notes</li><li>Stress</li></ul></div>
+export function TrendNamingGuide({ defaultOpen = false }: { defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return <div className="trend-help">
+    <button
+      aria-expanded={open}
+      className="trend-help-toggle"
+      onClick={() => setOpen((value) => !value)}
+      type="button"
+    >
+      <CircleHelp size={13} />
+      What is a trend?
+    </button>
+    {open ? <div className="trend-naming-guide">
+      <strong>A trend should be a repeated analytic pattern across observations, not just a topic.</strong>
+      <div><span>Good</span><ul><li>Researchers recover context after interruptions</li><li>Teams turn scattered notes into shared evidence</li><li>Repeated workflow friction becomes visible during handoff</li></ul></div>
+      <div><span>Less useful</span><ul><li>Meeting</li><li>Notes</li><li>Stress</li></ul></div>
+    </div> : null}
   </div>;
 }
 
